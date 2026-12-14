@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Prepares an Amp orb for hexg: installs the Go toolchain pinned in go.mod
+# and downloads module dependencies. Safe to rerun.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+step() { echo "==> $*"; }
+timed() { local start=$SECONDS; "$@"; echo "    done in $((SECONDS - start))s"; }
+
+go_version="$(awk '/^go [0-9]/ {print $2; exit}' go.mod)"
+go_root=/usr/local/go
+
+install_go() {
+  if [ -x "$go_root/bin/go" ] && [ "$("$go_root/bin/go" env GOVERSION)" = "go$go_version" ]; then
+    echo "    go$go_version already installed"
+    return
+  fi
+  local arch
+  case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    aarch64 | arm64) arch=arm64 ;;
+    *) echo "unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+  esac
+  local tmp
+  tmp="$(mktemp -d)"
+  curl -fsSL --compressed -o "$tmp/go.tgz" "https://go.dev/dl/go${go_version}.linux-${arch}.tar.gz"
+  sudo rm -rf "$go_root"
+  sudo tar -C /usr/local -xzf "$tmp/go.tgz"
+  rm -rf "$tmp"
+}
+
+step "Installing go$go_version"
+timed install_go
+# Link into /usr/local/bin so every shell and service finds go without profile edits.
+sudo ln -sf "$go_root/bin/go" "$go_root/bin/gofmt" /usr/local/bin/
+
+step "Downloading Go modules"
+timed go mod download
+
+step "Building packages"
+timed go build ./...
