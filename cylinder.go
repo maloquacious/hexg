@@ -153,22 +153,81 @@ func (c Cylinder) Spiral(center Hex, radius int) []Hex {
 	oc := c.layout.CubeToOffset(center)
 	// Every step changes each offset coordinate by at most one. Enumerate
 	// each candidate once, bounded by the rectangle even for huge radii.
-	firstCol, count := 0, c.columns
-	if radius < c.columns/2 {
-		firstCol, count = oc.Col-radius, 2*radius+1
-	}
+	// The candidate columns are one canonical segment, or two in ascending
+	// order when the window crosses the seam.
 	firstRow := oc.Row - min(radius, oc.Row)
 	lastRow := oc.Row + min(radius, c.rows-1-oc.Row)
-	result := make([]Hex, 0)
-	for row := firstRow; row <= lastRow; row++ {
-		for i := range count {
-			h := c.Normalize(c.layout.OffsetToCube(OffsetCoord{Col: firstCol + i, Row: row}))
-			if c.Distance(center, h) <= radius {
-				result = append(result, h)
+	segments, n := [2][2]int{{0, c.columns - 1}}, 1
+	if radius < c.columns/2 {
+		first, last := oc.Col-radius, oc.Col+radius
+		switch {
+		case first < 0:
+			segments, n = [2][2]int{{0, last}, {first + c.columns, c.columns - 1}}, 2
+		case last >= c.columns:
+			segments, n = [2][2]int{{0, last - c.columns}, {first, c.columns - 1}}, 2
+		default:
+			segments[0] = [2]int{first, last}
+		}
+	}
+
+	// Emit in Hex.Compare order: r in the outer loop, then q, which rises
+	// with the canonical column in both orientations. For R layouts r is the
+	// row. For Q layouts q is the column and row = r + (col+even)>>1, so each
+	// segment covers its own r span and, at a given r, one column span.
+	flat, even := c.layout.IsFlat(), 0
+	if c.layout.IsEven() {
+		even = 1
+	}
+	var spans [2][2]int
+	width := 0
+	for i, s := range segments[:n] {
+		spans[i] = [2]int{firstRow, lastRow}
+		if flat {
+			spans[i] = [2]int{firstRow - (s[1]+even)>>1, lastRow - (s[0]+even)>>1}
+		}
+		width += s[1] - s[0] + 1
+	}
+	rFirst, rLast := spans[0][0], spans[0][1]
+	// No candidate has r strictly between gapFirst and gapLast. At the seam
+	// of a Q layout the two spans can be far apart, so the loop jumps it.
+	gapFirst, gapLast := 0, 0
+	if n == 2 {
+		a, b := spans[0], spans[1]
+		if b[0] < a[0] {
+			a, b = b, a
+		}
+		rFirst, rLast = a[0], max(a[1], b[1])
+		if a[1] < b[0] {
+			gapFirst, gapLast = a[1], b[0]
+		}
+	}
+
+	result := make([]Hex, 0, (lastRow-firstRow+1)*width)
+	for r := rFirst; r <= rLast; r++ {
+		if gapFirst < r && r < gapLast {
+			r = gapLast
+		}
+		for _, s := range segments[:n] {
+			first, last := s[0], s[1]
+			if flat {
+				first, last = max(first, 2*(firstRow-r)-even), min(last, 2*(lastRow-r)+1-even)
+			}
+			if first > last {
+				continue
+			}
+			h := NewHex(first, r)
+			if !flat {
+				h = c.layout.OffsetToCube(OffsetCoord{Col: first, Row: r})
+			}
+			for range last - first + 1 {
+				// Both hexes are canonical, so skip Distance's normalization.
+				if center.Distance(c.nearest(center, h)) <= radius {
+					result = append(result, h)
+				}
+				h = Hex{q: h.q + 1, r: h.r, s: h.s - 1}
 			}
 		}
 	}
-	slices.SortFunc(result, Hex.Compare)
 	return result
 }
 
