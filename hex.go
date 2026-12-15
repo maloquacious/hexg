@@ -263,9 +263,18 @@ func (h Hex) Spiral(radius int) []Hex {
 	if radius < 0 {
 		panic("radius must be non-negative")
 	}
-	results := []Hex{h}
+	// Size the result up front and walk each ring in place, in the same
+	// order as Ring, instead of appending a temporary slice per ring.
+	results := make([]Hex, 1, 1+3*radius*(radius+1))
+	results[0] = h
 	for k := 1; k <= radius; k++ {
-		results = append(results, h.Ring(k)...)
+		hex := h.Add(DirectionVector(4).Multiply(k))
+		for _, d := range directionVectors {
+			for j := 0; j < k; j++ {
+				results = append(results, hex)
+				hex = hex.Add(d)
+			}
+		}
 	}
 	return results
 }
