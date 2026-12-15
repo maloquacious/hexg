@@ -135,9 +135,18 @@ func TestLayout_Bearings(t *testing.T) {
 				t.Errorf("%d: bearing %s: want an error", tc.id, bearing)
 			}
 		}
-		for _, b := range []hexg.Hex{hexg.NewHex(-4, 7), hexg.NewHex(-2, 7), hexg.NewHex(0, -3)} {
-			if _, err := layout.BearingBetween(hexg.NewHex(-4, 7), b); err == nil {
-				t.Errorf("%d: nonadjacent endpoint %v: want an error", tc.id, b)
+		for _, nc := range []struct {
+			b    hexg.Hex
+			want string
+		}{
+			{b: hexg.NewHex(-4, 7), want: "hexes (-4, 7, -3) and (-4, 7, -3) are not adjacent"},
+			{b: hexg.NewHex(-2, 7), want: "hexes (-4, 7, -3) and (-2, 7, -5) are not adjacent"},
+			{b: hexg.NewHex(0, -3), want: "hexes (-4, 7, -3) and (0, -3, 3) are not adjacent"},
+		} {
+			if _, err := layout.BearingBetween(hexg.NewHex(-4, 7), nc.b); err == nil {
+				t.Errorf("%d: nonadjacent endpoint %v: want an error", tc.id, nc.b)
+			} else if want, got := nc.want, err.Error(); want != got {
+				t.Errorf("%d: nonadjacent endpoint %v: want %q, got %q", tc.id, nc.b, want, got)
 			}
 		}
 	}

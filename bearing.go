@@ -105,5 +105,17 @@ func (l Layout) BearingBetween(a, b Hex) (Bearing, error) {
 	if direction := slices.Index(directionVectors[:], delta); direction >= 0 {
 		return l.DirectionToBearing(direction)
 	}
-	return 0, fmt.Errorf("hexes %s and %s are not adjacent", a, b)
+	return 0, &notAdjacentError{a: a, b: b}
+}
+
+// notAdjacentError formats its message only when Error is called, so callers
+// that use BearingBetween as an adjacency test do not pay for formatting.
+// It is a pointer type so that, like the fmt.Errorf error it replaces, each
+// call returns a distinct error that errors.Is matches only against itself.
+type notAdjacentError struct {
+	a, b Hex
+}
+
+func (e *notAdjacentError) Error() string {
+	return fmt.Sprintf("hexes %s and %s are not adjacent", e.a, e.b)
 }
