@@ -201,6 +201,46 @@ func TestCylinder_WalksAgainstGraph(t *testing.T) {
 	}
 }
 
+// TestCylinder_SpiralOrder checks Spiral against every hex filtered by Distance
+// and sorted, on cylinders wide enough that a window crossing the seam spans
+// rows far apart in r.
+func TestCylinder_SpiralOrder(t *testing.T) {
+	for _, tc := range []struct {
+		id      int
+		offset  hexg.LayoutOffset
+		columns int
+	}{
+		{1, hexg.OddQ, 40},
+		{2, hexg.EvenQ, 40},
+		{3, hexg.OddR, 41},
+		{4, hexg.EvenR, 41},
+	} {
+		const rows = 12
+		c, err := hexg.NewCylinder(hexg.NewLayout(tc.offset, hexg.Point{}, hexg.Point{}), tc.columns, rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, col := range []int{0, 1, tc.columns / 2, tc.columns - 2, tc.columns - 1} {
+			for _, row := range []int{0, 5, rows - 1} {
+				center, _ := c.HexAt(row*tc.columns + col)
+				for radius := 0; radius <= tc.columns/2+rows; radius++ {
+					want := []hexg.Hex{}
+					for index := range tc.columns * rows {
+						h, _ := c.HexAt(index)
+						if c.Distance(center, h) <= radius {
+							want = append(want, h)
+						}
+					}
+					slices.SortFunc(want, hexg.Hex.Compare)
+					if got := c.Spiral(center, radius); !slices.Equal(want, got) {
+						t.Fatalf("%d: %v radius %d: want %v, got %v", tc.id, center, radius, want, got)
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestCylinder_NegativeRadius(t *testing.T) {
 	c, err := hexg.NewCylinder(hexg.Layout{}, 3, 2)
 	if err != nil {
