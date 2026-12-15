@@ -244,3 +244,52 @@ func TestHexSet_Sorted_Deterministic(t *testing.T) {
 		}
 	}
 }
+
+// TestHex_Spiral pins Spiral's traversal order: the center, then each ring
+// from radius 1 outward, each ring starting at center+radius*direction 4 and
+// walking directions 0..5.
+func TestHex_Spiral(t *testing.T) {
+	center := hexg.NewHex(1, -2)
+	want := []hexg.Hex{
+		center,
+		// ring 1
+		hexg.NewHex(0, -1), hexg.NewHex(1, -1), hexg.NewHex(2, -2),
+		hexg.NewHex(2, -3), hexg.NewHex(1, -3), hexg.NewHex(0, -2),
+		// ring 2
+		hexg.NewHex(-1, 0), hexg.NewHex(0, 0), hexg.NewHex(1, 0), hexg.NewHex(2, -1),
+		hexg.NewHex(3, -2), hexg.NewHex(3, -3), hexg.NewHex(3, -4), hexg.NewHex(2, -4),
+		hexg.NewHex(1, -4), hexg.NewHex(0, -3), hexg.NewHex(-1, -2), hexg.NewHex(-1, -1),
+	}
+	if got := center.Spiral(2); !slices.Equal(want, got) {
+		t.Errorf("spiral(2): want %v, got %v\n", want, got)
+	}
+
+	// For larger radii, the order is ring by ring: each hex is one step from
+	// the previous one within its ring, and no hex repeats.
+	const radius = 25
+	got := center.Spiral(radius)
+	if want, got := 1+3*radius*(radius+1), len(got); want != got {
+		t.Fatalf("spiral(%d): length: want %d, got %d\n", radius, want, got)
+	}
+	seen := make(hexg.HexSet)
+	i := 0
+	for k := 0; k <= radius; k++ {
+		ring := got[i : i+max(1, 6*k)]
+		i += len(ring)
+		if !slices.Equal(ring, center.Ring(k)) {
+			t.Errorf("spiral(%d): ring %d: does not match Ring(%d)\n", radius, k, k)
+		}
+		for j, h := range ring {
+			if _, dup := seen[h]; dup {
+				t.Errorf("spiral(%d): duplicate %s\n", radius, h.ConciseString())
+			}
+			seen[h] = struct{}{}
+			if want, got := k, center.Distance(h); want != got {
+				t.Errorf("spiral(%d): %s: distance: want %d, got %d\n", radius, h.ConciseString(), want, got)
+			}
+			if j > 0 && ring[j-1].Distance(h) != 1 {
+				t.Errorf("spiral(%d): ring %d: %s does not follow %s\n", radius, k, h.ConciseString(), ring[j-1].ConciseString())
+			}
+		}
+	}
+}

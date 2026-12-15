@@ -120,7 +120,7 @@ func BenchmarkHex_Ring(b *testing.B) {
 }
 
 func BenchmarkHex_Spiral(b *testing.B) {
-	for _, radius := range []int{1, 10, 100} {
+	for _, radius := range []int{1, 10, 50, 100} {
 		b.Run(fmt.Sprintf("radius=%d", radius), func(b *testing.B) {
 			for b.Loop() {
 				benchA.Spiral(radius)
@@ -189,10 +189,32 @@ func BenchmarkLayout_PolygonCorners(b *testing.B) {
 
 func BenchmarkLayout_Hexagon(b *testing.B) {
 	layout := hexg.NewLayout(hexg.OddR, hexg.Point{}, hexg.Point{})
-	for _, radius := range []int{5, 25, 100} {
+	for _, radius := range []int{5, 25, 50, 100} {
 		b.Run(fmt.Sprintf("radius=%d", radius), func(b *testing.B) {
 			for b.Loop() {
 				layout.Hexagon(radius)
+			}
+		})
+	}
+}
+
+func BenchmarkLayout_ParallelogramQR(b *testing.B) {
+	layout := hexg.NewLayout(hexg.OddR, hexg.Point{}, hexg.Point{})
+	for _, n := range []int{10, 50, 200} {
+		b.Run(fmt.Sprintf("%dx%d", n, n), func(b *testing.B) {
+			for b.Loop() {
+				layout.ParallelogramQR(0, 0, n-1, n-1)
+			}
+		})
+	}
+}
+
+func BenchmarkLayout_BoundingBox(b *testing.B) {
+	hexes := benchA.Spiral(25)
+	for _, l := range benchLayouts() {
+		b.Run(l.name, func(b *testing.B) {
+			for b.Loop() {
+				l.layout.BoundingBox(hexes...)
 			}
 		})
 	}
@@ -335,7 +357,25 @@ func BenchmarkCylinder_Spiral(b *testing.B) {
 	}
 }
 
+func BenchmarkCylinder_Ring(b *testing.B) {
+	c := benchCylinder(b)
+	h, _ := c.HexAt(64*256 + 255)
+	for _, radius := range []int{1, 10, 50} {
+		b.Run(fmt.Sprintf("radius=%d", radius), func(b *testing.B) {
+			for b.Loop() {
+				c.Ring(h, radius)
+			}
+		})
+	}
+}
+
 // --- Serialization ---
+
+func BenchmarkHex_String(b *testing.B) {
+	for b.Loop() {
+		_ = benchA.String()
+	}
+}
 
 func BenchmarkHex_ConciseString(b *testing.B) {
 	for b.Loop() {
