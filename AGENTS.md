@@ -107,7 +107,9 @@ sum-zero invariant on parse. `String()` (`"(q, r, s)"`) is for humans only; don'
   slice in the `for ... range` clause, and report with
   `if want, got := ...; want != got { t.Errorf("%d: ...", tc.id, ...) }`.
 - "grid" is used instead of "map" throughout, since `map` is a Go keyword.
-- Invalid `LayoutOffset` values and negative radii panic rather than returning errors.
+- Invalid `LayoutOffset` values and negative `Ring`/`Spiral` radii (on `Hex` and
+  `Cylinder`) panic rather than returning errors. `Layout.Hexagon` is the exception:
+  a negative radius returns an empty `HexSet`, as does a negative `Triangle*` size.
   Direction arguments are mostly coerced into 0..5 (`Neighbor`, `DiagonalNeighbor`,
   `DiagonalDirectionVector`); the exception is `DirectionVector`, which indexes directly
   and panics. Keep that split.
