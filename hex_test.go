@@ -187,19 +187,54 @@ func TestHexSet_Sorted(t *testing.T) {
 				hexg.NewHex(0, 1), hexg.NewHex(1, 1),
 			},
 		},
+		{
+			id: 5, // rows -2 and -1 are empty
+			gs: hexg.HexSet{
+				hexg.NewHex(2, -3):  struct{}{},
+				hexg.NewHex(-1, -3): struct{}{},
+				hexg.NewHex(0, 0):   struct{}{},
+				hexg.NewHex(5, 1):   struct{}{},
+				hexg.NewHex(-4, 1):  struct{}{},
+			},
+			want: []hexg.Hex{
+				hexg.NewHex(-1, -3), hexg.NewHex(2, -3),
+				hexg.NewHex(0, 0),
+				hexg.NewHex(-4, 1), hexg.NewHex(5, 1),
+			},
+		},
+		{
+			id: 6, // few hexes spread over many rows
+			gs: hexg.HexSet{
+				hexg.NewHex(0, 1000):   struct{}{},
+				hexg.NewHex(3, -1000):  struct{}{},
+				hexg.NewHex(-3, -1000): struct{}{},
+			},
+			want: []hexg.Hex{
+				hexg.NewHex(-3, -1000), hexg.NewHex(3, -1000),
+				hexg.NewHex(0, 1000),
+			},
+		},
 	} {
-		got := tc.gs.Sorted()
-		if got == nil {
-			t.Errorf("%d: sorted: want non-nil slice, got nil\n", tc.id)
-			continue
-		}
-		if want, got := len(tc.want), len(got); want != got {
-			t.Errorf("%d: length: want %d, got %d\n", tc.id, want, got)
-			continue
-		}
-		for i := range tc.want {
-			if want, got := tc.want[i], got[i]; want.NotEquals(got) {
-				t.Errorf("%d: index %d: want %s, got %s\n", tc.id, i, want.ConciseString(), got.ConciseString())
+		for _, fn := range []struct {
+			name   string
+			sorted func(hexg.HexSet) []hexg.Hex
+		}{
+			{"Sorted", hexg.HexSet.Sorted},
+			{"SortedFast", hexg.HexSet.SortedFast},
+		} {
+			got := fn.sorted(tc.gs)
+			if got == nil {
+				t.Errorf("%d: %s: want non-nil slice, got nil\n", tc.id, fn.name)
+				continue
+			}
+			if want, got := len(tc.want), len(got); want != got {
+				t.Errorf("%d: %s: length: want %d, got %d\n", tc.id, fn.name, want, got)
+				continue
+			}
+			for i := range tc.want {
+				if want, got := tc.want[i], got[i]; want.NotEquals(got) {
+					t.Errorf("%d: %s: index %d: want %s, got %s\n", tc.id, fn.name, i, want.ConciseString(), got.ConciseString())
+				}
 			}
 		}
 	}
@@ -241,6 +276,10 @@ func TestHexSet_Sorted_Deterministic(t *testing.T) {
 			if want, got := first, tc.gs.Sorted(); !slices.Equal(want, got) {
 				t.Errorf("%d: pass %d: order changed\n", tc.id, pass)
 			}
+		}
+		// SortedFast returns the same order
+		if want, got := first, tc.gs.SortedFast(); !slices.Equal(want, got) {
+			t.Errorf("%d: SortedFast: order differs from Sorted\n", tc.id)
 		}
 	}
 }

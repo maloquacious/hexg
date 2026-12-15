@@ -244,6 +244,18 @@ func BenchmarkHexSet_Sorted(b *testing.B) {
 	}
 }
 
+func BenchmarkHexSet_SortedFast(b *testing.B) {
+	layout := hexg.NewLayout(hexg.OddR, hexg.Point{}, hexg.Point{})
+	for _, radius := range []int{5, 25, 100} {
+		set := layout.Hexagon(radius)
+		b.Run(fmt.Sprintf("radius=%d", radius), func(b *testing.B) {
+			for b.Loop() {
+				set.SortedFast()
+			}
+		})
+	}
+}
+
 // --- Edges and vertices ---
 
 func BenchmarkHex_Edges(b *testing.B) {

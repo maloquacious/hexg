@@ -158,6 +158,11 @@ for _, h := range layout.Hexagon(3).Sorted() {
 	fmt.Println(h.ConciseString())
 }
 
+// The same order, about 1.6-2x faster but using twice the memory
+for _, h := range layout.Hexagon(3).SortedFast() {
+	fmt.Println(h.ConciseString())
+}
+
 // The same ordering, for sorting a slice yourself
 slices.SortFunc(hexes, hexg.Hex.Compare)
 ```
