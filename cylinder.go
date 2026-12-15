@@ -123,20 +123,23 @@ func (c Cylinder) Ring(center Hex, radius int) []Hex {
 	if radius == 0 {
 		return []Hex{center}
 	}
-	result := make(HexSet)
+	result := make([]Hex, 0, 6*radius)
 	h := center.Add(DirectionVector(4).Multiply(radius))
 	for direction := range 6 {
 		for range radius {
 			n := c.Normalize(h)
 			// Normalizing a planar ring alone is wrong beyond half a lap:
 			// some hexes have a shorter route through a different copy.
-			if c.Contains(n) && c.Distance(center, n) == radius {
-				result[n] = struct{}{}
+			// Both hexes are canonical, so skip Distance's normalization.
+			if c.Contains(n) && center.Distance(c.nearest(center, n)) == radius {
+				result = append(result, n)
 			}
 			h = h.Neighbor(direction)
 		}
 	}
-	return result.Sorted()
+	// Beyond half a lap, wrapped copies of one hex can appear twice.
+	slices.SortFunc(result, Hex.Compare)
+	return slices.Compact(result)
 }
 
 // Spiral returns all on-map hexes within wrapped distance radius from center,
