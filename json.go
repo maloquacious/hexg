@@ -11,8 +11,12 @@ import (
 )
 
 // MarshalJSON implements json.Marshaler for Hex.
+// The concise form never needs JSON escaping, so it is quoted directly.
 func (h Hex) MarshalJSON() ([]byte, error) {
-	return json.Marshal(h.ConciseString())
+	var buf [maxConciseLen + 2]byte
+	b := append(buf[:0], '"')
+	b = h.appendConcise(b)
+	return append([]byte(nil), append(b, '"')...), nil
 }
 
 // UnmarshalJSON implements json.Unmarshaler for Hex.
@@ -80,7 +84,8 @@ func scanConciseString(s string) (h Hex, err error) {
 // ConciseString returns the stable edge identifier "E:<owner>:<direction>",
 // where owner is a Hex.ConciseString and direction is in 0..2.
 func (e Edge) ConciseString() string {
-	return fmt.Sprintf("E:%s:%d", e.owner.ConciseString(), e.direction)
+	var buf [maxFeatureLen]byte
+	return string(appendFeature(buf[:0], 'E', e.owner, e.direction))
 }
 
 // String returns the canonical edge identifier.
@@ -89,7 +94,28 @@ func (e Edge) String() string { return e.ConciseString() }
 // ConciseString returns the stable vertex identifier "V:<owner>:<slot>",
 // where owner is a Hex.ConciseString and slot is Corner()-4, in 0..1.
 func (v Vertex) ConciseString() string {
-	return fmt.Sprintf("V:%s:%d", v.owner.ConciseString(), v.corner)
+	var buf [maxFeatureLen]byte
+	return string(appendFeature(buf[:0], 'V', v.owner, v.corner))
+}
+
+// maxFeatureLen is the longest edge or vertex identifier: the owner plus a
+// kind, two colons, and a slot of up to three digits.
+const maxFeatureLen = maxConciseLen + 6
+
+// appendFeature appends the identifier "<kind>:<owner>:<slot>" to dst.
+func appendFeature(dst []byte, kind byte, owner Hex, slot uint8) []byte {
+	dst = append(dst, kind, ':')
+	dst = owner.appendConcise(dst)
+	dst = append(dst, ':')
+	return strconv.AppendUint(dst, uint64(slot), 10)
+}
+
+// marshalFeature returns the quoted identifier; identifiers never need JSON escaping.
+func marshalFeature(kind byte, owner Hex, slot uint8) []byte {
+	var buf [maxFeatureLen + 2]byte
+	b := append(buf[:0], '"')
+	b = appendFeature(b, kind, owner, slot)
+	return append([]byte(nil), append(b, '"')...)
 }
 
 // String returns the canonical vertex identifier.
@@ -116,10 +142,14 @@ func ParseVertex(s string) (Vertex, error) {
 }
 
 // MarshalJSON implements json.Marshaler for Edge using its canonical identifier.
-func (e Edge) MarshalJSON() ([]byte, error) { return json.Marshal(e.ConciseString()) }
+func (e Edge) MarshalJSON() ([]byte, error) {
+	return marshalFeature('E', e.owner, e.direction), nil
+}
 
 // MarshalJSON implements json.Marshaler for Vertex using its canonical identifier.
-func (v Vertex) MarshalJSON() ([]byte, error) { return json.Marshal(v.ConciseString()) }
+func (v Vertex) MarshalJSON() ([]byte, error) {
+	return marshalFeature('V', v.owner, v.corner), nil
+}
 
 // UnmarshalJSON implements json.Unmarshaler for Edge. Errors leave e unchanged.
 func (e *Edge) UnmarshalJSON(data []byte) error {

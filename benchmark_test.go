@@ -403,6 +403,22 @@ func BenchmarkHex_MarshalJSON(b *testing.B) {
 	}
 }
 
+func BenchmarkEdge_ConciseString(b *testing.B) {
+	e := benchA.Edge(1)
+	for b.Loop() {
+		e.ConciseString()
+	}
+}
+
+func BenchmarkEdge_MarshalJSON(b *testing.B) {
+	e := benchA.Edge(1)
+	for b.Loop() {
+		if _, err := json.Marshal(e); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 func BenchmarkHex_UnmarshalJSON(b *testing.B) {
 	data := []byte(`"+3-7+4"`)
 	for b.Loop() {
