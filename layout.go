@@ -322,7 +322,7 @@ func (l Layout) PixelToHexRounded(p Point) Hex {
 
 // ParallelogramQR returns a parallelogram-shaped grid using q and r axes.
 func (l Layout) ParallelogramQR(q1, r1 int, q2, r2 int) HexSet {
-	gs := make(HexSet)
+	gs := make(HexSet, rangeArea(q1, q2, r1, r2))
 	for q := q1; q <= q2; q++ {
 		for r := r1; r <= r2; r++ {
 			gs[Hex{q: q, r: r, s: -q - r}] = struct{}{}
@@ -333,7 +333,7 @@ func (l Layout) ParallelogramQR(q1, r1 int, q2, r2 int) HexSet {
 
 // ParallelogramQS returns a parallelogram-shaped grid using q and s axes.
 func (l Layout) ParallelogramQS(q1, s1 int, q2, s2 int) HexSet {
-	gs := make(HexSet)
+	gs := make(HexSet, rangeArea(q1, q2, s1, s2))
 	for q := q1; q <= q2; q++ {
 		for s := s1; s <= s2; s++ {
 			gs[Hex{q: q, r: -q - s, s: s}] = struct{}{}
@@ -344,7 +344,7 @@ func (l Layout) ParallelogramQS(q1, s1 int, q2, s2 int) HexSet {
 
 // ParallelogramRS returns a parallelogram-shaped grid using r and s axes.
 func (l Layout) ParallelogramRS(r1, s1 int, r2, s2 int) HexSet {
-	gs := make(HexSet)
+	gs := make(HexSet, rangeArea(r1, r2, s1, s2))
 	for r := r1; r <= r2; r++ {
 		for s := s1; s <= s2; s++ {
 			gs[Hex{q: -r - s, r: r, s: s}] = struct{}{}
@@ -356,7 +356,7 @@ func (l Layout) ParallelogramRS(r1, s1 int, r2, s2 int) HexSet {
 // TriangleUpDown returns a grid originating at (0,0,0).
 // mapSize is the length of a side.
 func (l Layout) TriangleUpDown(mapSize int) HexSet {
-	gs := make(HexSet)
+	gs := make(HexSet, triangleSize(mapSize))
 	for q := 0; q <= mapSize; q++ {
 		for r := 0; r <= mapSize-q; r++ {
 			gs[Hex{q: q, r: r, s: -q - r}] = struct{}{}
@@ -368,7 +368,7 @@ func (l Layout) TriangleUpDown(mapSize int) HexSet {
 // TriangleLeftRight returns a grid originating at (0,0,0).
 // mapSize is the length of a side.
 func (l Layout) TriangleLeftRight(mapSize int) HexSet {
-	gs := make(HexSet)
+	gs := make(HexSet, triangleSize(mapSize))
 	for q := 0; q <= mapSize; q++ {
 		for r := mapSize - q; r <= mapSize; r++ {
 			gs[Hex{q: q, r: r, s: -q - r}] = struct{}{}
@@ -380,7 +380,11 @@ func (l Layout) TriangleLeftRight(mapSize int) HexSet {
 // Hexagon returns a grid centered about (0,0,0).
 // Does not depend on the orientation of the grid.
 func (l Layout) Hexagon(radius int) HexSet {
-	gs := make(HexSet)
+	size := 0
+	if radius >= 0 {
+		size = 1 + 3*radius*(radius+1)
+	}
+	gs := make(HexSet, size)
 	for q := -radius; q <= radius; q++ {
 		r1 := max(-radius, -q-radius)
 		r2 := min(radius, -q+radius)
@@ -397,11 +401,27 @@ func (l Layout) Hexagon(radius int) HexSet {
 // result back with CubeToOffset yields exactly columns left..right on every
 // row from top to bottom.
 func (l Layout) Rectangle(left, right, top, bottom int) HexSet {
-	gs := make(HexSet)
+	gs := make(HexSet, rangeArea(left, right, top, bottom))
 	for row := top; row <= bottom; row++ {
 		for col := left; col <= right; col++ {
 			gs[l.OffsetToCube(OffsetCoord{Col: col, Row: row})] = struct{}{}
 		}
 	}
 	return gs
+}
+
+// rangeArea returns the number of cells in the inclusive ranges a1..a2 by
+// b1..b2, or 0 when either range is empty. Generators use it to size their
+// HexSet up front.
+func rangeArea(a1, a2, b1, b2 int) int {
+	return max(0, a2-a1+1) * max(0, b2-b1+1)
+}
+
+// triangleSize returns the number of hexes in a triangle with sides of
+// length n, or 0 when n is negative.
+func triangleSize(n int) int {
+	if n < 0 {
+		return 0
+	}
+	return (n + 1) * (n + 2) / 2
 }
